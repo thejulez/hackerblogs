@@ -65,7 +65,7 @@ State lives on a Vercel Drive (`hackerblogs-data`) between Sandbox runs. All AI 
 
 - **Listed:** personal blogs, and company blogs that publish long-form writing, with a working homepage and classifier confidence ≥ 0.7. Spam, parked domains and an [exclude list](pipeline/exclude.txt) are dropped; duplicate domains of one blog are merged.
 - **Top all-time:** distinct people who linked the blog. **Rising:** distinct people in the last two years.
-- **Most recommended:** Wilson lower bound (95%) of the recommend share, only from 30+ sampled comments, so a few glowing comments cannot top the list. Criticism shows only from 3+ critical comments. At most 3 comments per thread are sampled, and the author's own comments are left out.
+- **Most recommended:** Wilson lower bound (95%) of the recommend share, only from 30+ sampled comments, so a few glowing comments cannot top the list. Criticism shows only from 3+ critical comments. At most 3 comments per thread are sampled, and the author's own comments are left out. A blog is summarized again once a quarter of its sampled comments (and at least 5) are new since the last summary.
 
 ## Repository
 

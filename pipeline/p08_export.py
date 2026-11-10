@@ -22,6 +22,7 @@ from common import OUT, SPAM, TOPICS, WORK, args, connect, items_sql, listed, lo
 from rules import parked_url, same_blog_key
 from slugs import assign
 from to_summarize import build as build_to_summarize
+from to_summarize import current
 
 
 def extra(p):
@@ -268,7 +269,7 @@ for rank, b in enumerate(rows, 1):
         (site_dir / "mentions" / f"{row['slug']}.json").write_text(json.dumps(ms[a.mentions :], ensure_ascii=False))
 
 (site_dir / "blogs.json").write_text(json.dumps(summary, ensure_ascii=False))
-to_summarize = build_to_summarize(site_dir, {k for k, v in summaries.items() if "praised_ids" in v})
+to_summarize = build_to_summarize(site_dir, current(list(summaries.values())))
 (OUT / "to_summarize.json").write_text(json.dumps(to_summarize, ensure_ascii=False))
 max_ts = con.execute("SELECT max(ts) FROM mention").fetchone()[0]
 yearly = [

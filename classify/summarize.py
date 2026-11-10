@@ -3,7 +3,8 @@
 Reads to_summarize.json (written by p08), writes/extends summaries.json:
   {site, why, praised_for, praised_ids, criticized_for, criticized_ids, stances: {comment_id: recommend | neutral | critical}}
 A reason is kept only when every comment id it cites carries that stance.
-Resumable: blogs already in summaries.json are skipped. Usage:
+A blog in to_summarize.json that already has a summary is redone, and the new one replaces it.
+Resumable: a blog whose summary already read all of its comments is skipped. Usage:
     python classify/summarize.py data/out/to_summarize.json data/out/summaries.json [--batch 2] [--jobs 3]
 """
 
@@ -126,17 +127,18 @@ def main():
 
     out = Path(a.out)
     done = json.loads(out.read_text()) if out.exists() else []
-    done = [r for r in done if "praised_ids" in r]  # summaries from before the current rules get redone
-    seen = {r["site"] for r in done}
-    todo = [b for b in json.loads(Path(a.todo).read_text()) if b["site"] not in seen][: a.limit]
+    # summaries from before the current rules get redone; a redone summary replaces the old one when it lands
+    done = {r["site"]: r for r in done if "praised_ids" in r}
+    covered = lambda b: b["site"] in done and {str(c["id"]) for c in b["comments"]} <= set(done[b["site"]]["stances"])
+    todo = [b for b in json.loads(Path(a.todo).read_text()) if not covered(b)][: a.limit]
     batches = [todo[i : i + a.batch] for i in range(0, len(todo), a.batch)]
-    print(f"{len(todo)} blogs in {len(batches)} batches ({len(seen)} already summarised)", flush=True)
+    print(f"{len(todo)} blogs in {len(batches)} batches ({len(done)} summaries so far)", flush=True)
 
     with ThreadPoolExecutor(a.jobs) as pool:
         futures = [pool.submit(run_batch, b, a.model) for b in batches]
         for n, f in enumerate(as_completed(futures), 1):
-            done += f.result()
-            out.write_text(json.dumps(done, ensure_ascii=False))  # checkpoint every batch
+            done |= {r["site"]: r for r in f.result()}
+            out.write_text(json.dumps(list(done.values()), ensure_ascii=False))  # checkpoint every batch
             print(f"batch {n}/{len(batches)} done, {len(done)} summarised", flush=True)
 
 

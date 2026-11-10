@@ -13,6 +13,9 @@ from pathlib import Path
 
 PER_THREAD = 3
 PER_BLOG = 40
+# a summary is redone once this share of today's sample (and at least MIN_NEW comments) is comments it never read
+REDO_SHARE = 0.25
+MIN_NEW = 5
 
 
 def sample(mentions: list[dict], authors: set[str]) -> list[dict]:
@@ -41,17 +44,27 @@ def authors(b: dict, d: dict) -> set[str]:
     return found
 
 
-def build(site_dir: Path, done: set[str]) -> list[dict]:
+def stale(comments: list[dict], read: set[str]) -> bool:
+    """True when enough of the sampled comments are new since the summary that read `read` (stance ids)."""
+    new = sum(str(c["id"]) not in read for c in comments)
+    return new >= max(MIN_NEW, REDO_SHARE * len(comments))
+
+
+def current(summaries: list[dict]) -> dict[str, set[str]]:
+    """Summaries made under the current rules (they carry praised_ids), as the comment ids each one read."""
+    return {r["site"]: set(r.get("stances") or {}) for r in summaries if "praised_ids" in r}
+
+
+def build(site_dir: Path, done: dict[str, set[str]]) -> list[dict]:
+    """Blogs without a summary, and blogs whose summary missed many of the comments sampled today."""
     todo = []
     for b in json.loads((site_dir / "blogs.json").read_text()):
-        if b["site"] in done:
-            continue
         d = json.loads((site_dir / "blog" / f"{b['slug']}.json").read_text())
         more = site_dir / "mentions" / f"{b['slug']}.json"
         # only this export's own list: an old file left behind can belong to another blog with the same slug
         ms = d["mentions"] + (json.loads(more.read_text()) if more.exists() and d.get("n_more") else [])
         comments = sample(ms, authors(b, d))
-        if comments:
+        if comments and (b["site"] not in done or stale(comments, done[b["site"]])):
             todo.append({"site": b["site"], "name": b.get("author") or b.get("name") or b["site"], "comments": comments})
     return todo
 
@@ -59,8 +72,8 @@ def build(site_dir: Path, done: set[str]) -> list[dict]:
 if __name__ == "__main__":
     out = Path(sys.argv[1] if len(sys.argv) > 1 else "data/out")
     summaries = out / "summaries.json"
-    # summaries made under the current rules (they carry praised_ids) are kept; older ones are redone
-    done = {r["site"] for r in json.loads(summaries.read_text()) if "praised_ids" in r} if summaries.exists() else set()
+    done = current(json.loads(summaries.read_text())) if summaries.exists() else {}
     todo = build(out / "site", done)
     (out / "to_summarize.json").write_text(json.dumps(todo, ensure_ascii=False))
-    print(f"{len(todo)} blogs to summarise, {sum(len(t['comments']) for t in todo)} comments")
+    redo = sum(t["site"] in done for t in todo)
+    print(f"{len(todo)} blogs to summarise ({redo} with many new comments), {sum(len(t['comments']) for t in todo)} comments")
