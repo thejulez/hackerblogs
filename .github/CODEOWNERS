@@ -1,0 +1,3 @@
+# The repo owner reviews everything: with the fleet-main ruleset (agent-fleet NEU-304), every PR into main
+# needs a code-owner approval, so nothing merges without them. Path lines below can name more owners.
+* @thejulez
